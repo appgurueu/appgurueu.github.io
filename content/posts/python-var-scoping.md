@@ -201,12 +201,12 @@ print(f"a = {a}, b = {b}, c_sq = {c_sq}")
 Talk about variable pollution and risk of mistakes creeping in.
 Anti-lexical scoping strikes again.
 
-Okay, okay, you get it. variables are not constrained by any block.
+Okay, okay, you get it. Variables are not constrained by any block.
 They only care about *function bodies*, because uh, yes.
 
 But that's it? Right? No more funny business?
 I'm afraid I have bad news for you.
-Enter closures. Here's how we would like to be able to write Graham's litmus test in Python:
+Enter closures. Here's how we would like to be able to write [Graham's accumulator litmus test](https://paulgraham.com/accgen.html) in Python:
 
 ```python
 def accumulator():
@@ -241,7 +241,7 @@ def accumulator2():
     state = 0
     def add(increment):
         # reuse the variable `state` from the parent scope,
-        # do not make introduce a new local here
+        # do not introduce a new local here
         nonlocal state
         state += increment
         return state
@@ -251,14 +251,16 @@ acc2 = accumulator2()
 print(acc2(42)) # 42, finally
 ```
 
-This also gives the funny option of skipping a scope:
+Why can't Python have a single keyword that tells it to reuse a declaration from an enclosing scope?
+If you're interested in tomfoolery, perhaps you will find a good opportunity
+to exploit the funny option of skipping a scope:
 
 ```python
 g = 1
 def foo():
     g = 2
     def bar():
-        global g # straight to global scope
+        global g # straight to global scope!
         print(f"g = {g}") # 1
     bar()
 foo()
@@ -268,7 +270,7 @@ Oh by the way: Unlike variables declared in `if` blocks, loops, etc.,
 errors captured by `except` do not leak!
 Generally variables introduced using `as` do not leak from their blocks;
 the same goes for `with`.
-Naturally. Yay, more rules to remember!
+Naturally. Yay, more arbitrary rules to remember!
 
 ```python
 try:
@@ -278,8 +280,8 @@ except Exception as e:
 print(f"Can we get e again? e = {e}") # NameError: name 'e' is not defined
 ```
 
-And then there's also the walrus operator, and it doesn't work like `as`,
-even though that would make a lot of sense.
+And then there's also the walrus operator (`:=`), which doesn't work like `as`,
+even though it would make a lot of sense if it did.
 But at least you can sort of think of it like a normal assignment, just that it is an expression.
 
 ```python
@@ -304,10 +306,10 @@ class Point:
 ```
 
 The answer is no. You'll get, you guessed it, a `NameError`.
-Instead, you have to set `Point.ORIGIN = Point(0, 0)` after defining the class. Very pythonic!
+Instead, you have to set `Point.ORIGIN = Point(0, 0)` after defining the class. How pythonic!
 
-Finally, a classic which even languages that get scoping right tend to get wrong.
-Of course, Python also gets it wrong. How could it not?
+Finally, let's look at a classic edge case, which many languages that otherwise get scoping right tend to get wrong.
+Of course, Python is no better.
 
 ```python
 fs = []
@@ -325,11 +327,12 @@ After the loop has ended, we have `i = 2`.
 How would we work around this? The pythonic workaround is to introduce a default parameter that is stored with the lambda:
 `lambda: i` is replaced with `lambda i=i: i`. Ugh. [^iife]
 
-Alternatively and more verbosely, we could use an IIFE to get a new scope with an `i` variable in every iteration.
+More verbosely, we could use an "immediately invoked function expression" (IIFE)
+to get a new scope with an `i` variable in every iteration: `(lambda i=i: lambda: i)()`.
 Semantically, this is the cleaner approach, as it avoids adding a fake argument
 which might end up being passed by accident.
 
-[^iife]: [This is historically grown](https://python-history.blogspot.com/2009/04/origins-of-pythons-functional-features.html):
+[^iife]: [This mess has historical reasons](https://python-history.blogspot.com/2009/04/origins-of-pythons-functional-features.html):
 When `lambda` was first introduced, it was really just syntactic sugar for anonymous functions;
 no support for referencing local variables from enclosing scopes was implemented at all.
 
@@ -337,17 +340,20 @@ Now where do all these "globals" go? It turns out they land in a so called "name
 You can import that module, and then you can access these variables as `module.var`.
 How do you hide a variable? You don't. You just prefix it with an underscore (e.g. `_pls_dont_touch = 1`)
 and by convention, hope that nobody touches it from outside the module.
+With all the funny scoping rules it has, Python still lacks the ability to conveniently define
+a truly private helper in a module!
 
 ---
 
+We've now seen a number of surprising behaviors related to variable scope in Python.
 A general theme is that Python suffers from lack of explicit declaration of local variables;
 declaration and assignment are conflated.
 It then introduces, instead of "normal" variable declarations, the "using" declarations
 `global` and `nonlocal` to bring variables into scope.
 There are a bunch of different syntactic constructs that make variables available,
 all with slightly different rules.
-Variable scopes are somewhat arbitrarily centered around functions.
-Hoisting makes variables leak everywhere.
+Variable scopes are somewhat arbitrarily centered around functions,
+hoisting makes variables leak everywhere.
 
 It doesn't have to be such a pythonic mess.
 Languages other than Python have long implemented proper *lexical scoping*
